@@ -1,14 +1,15 @@
 import { InferGetStaticPropsType } from "next";
-import Layout from "../components/layout";
+import dynamic from "next/dynamic";
+import Head from "next/head";
 import PageMeta from "../components/seo/page";
-import SupportBanner from "../components/supportBanner";
 import { useDirectusUser } from "../hooks/useDirectusUser";
 import { getHomePage } from "../lib/contentful/pages/home";
-import FeaturedShows from "../views/home/featuredShows";
-import LatestNews from "../views/home/latestNews";
-import NextUp from "../views/home/nextUp";
-import FeaturedArticles from "../views/news/featuredArticles";
-import Head from "next/head";
+import AppHome from "../views/home/app/appHome";
+import AppShell from "../views/home/app/appShell";
+
+const ArchivePlayer = dynamic(() => import("../components/archivePlayer"), {
+  ssr: false,
+});
 
 export async function getStaticProps() {
   return {
@@ -16,16 +17,22 @@ export async function getStaticProps() {
   };
 }
 
+/**
+ * PROTOTYPE: homepage restyled after the mobile app's Live screen
+ * (themed full-bleed colour, inverted label blocks, ruled schedule rows,
+ * pill tab bar). It opts out of the global layout (nav / live bar / footer)
+ * via `noLayout`, so it mounts its own live audio + archive player.
+ * The previous homepage sections still live in views/home/*.
+ */
 export default function HomePage({
-  featuredArticles,
   featuredShows,
+  featuredArticles,
   latestArticles,
-  nextUp,
 }: InferGetStaticPropsType<typeof getStaticProps>) {
   const { loading, hasSupporterAccess } = useDirectusUser();
 
   return (
-    <Layout pageId="3xN3mbIMb4CwtrZqlRbYyu">
+    <>
       <Head>
         <meta
           name="google-site-verification"
@@ -34,15 +41,20 @@ export default function HomePage({
       </Head>
       <PageMeta title="Refuge Worldwide" path="/" />
 
-      <NextUp />
+      <AppShell>
+        <main>
+          <AppHome
+            featuredShows={featuredShows}
+            featuredArticles={featuredArticles}
+            latestArticles={latestArticles}
+            showSupporter={!loading && !hasSupporterAccess}
+          />
+        </main>
+      </AppShell>
 
-      {!loading && !hasSupporterAccess && <SupportBanner />}
-
-      <FeaturedShows shows={featuredShows} />
-
-      <FeaturedArticles articles={featuredArticles} />
-
-      <LatestNews articles={latestArticles} />
-    </Layout>
+      <ArchivePlayer />
+    </>
   );
 }
+
+HomePage.noLayout = true;

@@ -143,9 +143,100 @@ export default function SoundCloudPlayer({
     return `${m}:${sec.toString().padStart(2, "0")}`;
   };
 
+  const clipped = { clipPath: `inset(0 ${100 - progress}% 0 0)` };
+
+  /**
+   * One layout, rendered twice: a normal layer with the real controls, and an
+   * inverted layer clipped to the progress so the fill flips the colours (as
+   * in the app's scrubber). Only the normal layer is interactive.
+   */
+  const row = (inverted: boolean) => {
+    const Btn = inverted ? "span" : "button";
+    const playIcon =
+      loading || buffering ? (
+        <AiOutlineLoading3Quarters className="h-5 w-5 animate-spin" />
+      ) : playing ? (
+        <span className="block h-5 w-5">
+          <Pause />
+        </span>
+      ) : (
+        <span className="block h-5 w-5">
+          <Play />
+        </span>
+      );
+
+    return (
+      <div
+        aria-hidden={inverted || undefined}
+        className={`absolute inset-0 flex items-center pointer-events-none ${
+          inverted
+            ? "z-[3] bg-[var(--rw-fg,#fff)] text-[color:var(--rw-bg,#000)]"
+            : "z-[2] text-[color:var(--rw-fg,#fff)]"
+        }`}
+        style={inverted ? clipped : undefined}
+      >
+        <Btn
+          {...(inverted
+            ? {}
+            : {
+                onClick: togglePlay,
+                disabled: loading || !!error,
+                "aria-label": playing ? "Pause" : "Play",
+              })}
+          className="pointer-events-auto flex h-full w-10 flex-shrink-0 items-center justify-center"
+        >
+          {playIcon}
+        </Btn>
+
+        <span className="min-w-0 flex-1 truncate font-serif text-[20px] leading-[22px] pt-0.5">
+          {!inverted && showPageUrl ? (
+            <Link href={showPageUrl} className="pointer-events-auto">
+              {title ?? ""}
+            </Link>
+          ) : (
+            title ?? ""
+          )}
+        </span>
+
+        <span className="flex-shrink-0 px-2 tabular-nums">
+          {error ? "Failed to load" : formatTime(currentTime)}
+        </span>
+
+        {inverted ? (
+          <span className="flex h-full w-8 items-center justify-center">
+            <span className="block [&>svg]:h-5 [&>svg]:w-auto">
+              <Soundcloud />
+            </span>
+          </span>
+        ) : (
+          <a
+            href={url}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="Open on SoundCloud"
+            className="pointer-events-auto flex h-full w-8 flex-shrink-0 items-center justify-center"
+          >
+            <span className="block [&>svg]:h-5 [&>svg]:w-auto">
+              <Soundcloud />
+            </span>
+          </a>
+        )}
+
+        <Btn
+          {...(inverted
+            ? {}
+            : { onClick: showUrlClear, "aria-label": "Close player" })}
+          className="pointer-events-auto flex h-full w-8 flex-shrink-0 items-center justify-center"
+        >
+          <AiOutlineClose className="h-4 w-4" />
+        </Btn>
+      </div>
+    );
+  };
+
   return (
     <div
-      className={`fixed bottom-0 left-0 w-full md:w-2/3 lg:w-1/2 bg-black text-white flex h-20 transition-transform duration-300 ease-out ${
+      className={`fixed inset-x-0 bottom-0 z-50 border-t border-[color:var(--rw-fg,#fff)] bg-[var(--rw-bg,#000)] px-3 py-1 pb-[max(env(safe-area-inset-bottom),4px)] md:px-8 transition-transform duration-300 ease-out ${
         visible && !leaving ? "translate-y-0" : "translate-y-full"
       }`}
     >
@@ -174,11 +265,25 @@ export default function SoundCloudPlayer({
         }}
       />
 
-      {/* Artwork — square, full height */}
-      <div className="relative h-full aspect-square flex-shrink-0">
-        {image ? (
-          showPageUrl ? (
-            <Link href={showPageUrl} className="block w-full h-full">
+      <div className="mx-auto flex h-10 max-w-7xl items-stretch">
+        {/* Artwork, 16:9 like the app */}
+        <div className="relative aspect-video h-full flex-shrink-0 overflow-hidden bg-[var(--rw-fg,#fff)]/20">
+          {image &&
+            (showPageUrl ? (
+              <Link
+                href={showPageUrl}
+                className="block h-full w-full"
+                aria-label="Show page"
+              >
+                <Image
+                  src={image}
+                  loader={loaders.contentfulNoCrop}
+                  fill
+                  alt=""
+                  className="object-cover"
+                />
+              </Link>
+            ) : (
               <Image
                 src={image}
                 loader={loaders.contentfulNoCrop}
@@ -186,64 +291,13 @@ export default function SoundCloudPlayer({
                 alt=""
                 className="object-cover"
               />
-            </Link>
-          ) : (
-            <Image
-              src={image}
-              loader={loaders.contentfulNoCrop}
-              fill
-              alt=""
-              className="object-cover"
-            />
-          )
-        ) : (
-          <div className="w-full h-full bg-white/10" />
-        )}
-      </div>
-
-      {/* Right column: title + controls */}
-      <div className="flex flex-1 flex-col justify-between px-4 py-2 min-w-0">
-        {/* Title + close */}
-        <div className="flex items-center justify-between gap-2">
-          {showPageUrl ? (
-            <Link href={showPageUrl} className="text-small text-white truncate">
-              {title ?? ""}
-            </Link>
-          ) : (
-            <span className="text-small text-white truncate">
-              {title ?? ""}
-            </span>
-          )}
-          <button
-            onClick={showUrlClear}
-            aria-label="Close player"
-            className="flex-shrink-0 text-white/60 hover:text-white transition-colors"
-          >
-            <AiOutlineClose className="h-4 w-4" />
-          </button>
+            ))}
         </div>
 
-        {/* Controls */}
-        <div className="flex items-center gap-3">
-          {/* Play / Pause */}
-          <button
-            className="h-6 w-6 flex-shrink-0"
-            onClick={togglePlay}
-            disabled={loading || !!error}
-            aria-label={playing ? "Pause" : "Play"}
-          >
-            {loading || buffering ? (
-              <AiOutlineLoading3Quarters className="h-full w-full animate-spin text-white" />
-            ) : playing ? (
-              <Pause />
-            ) : (
-              <Play />
-            )}
-          </button>
-
-          {/* Scrubber */}
+        {/* Scrubber bar */}
+        <div className="relative h-full min-w-0 flex-1 overflow-hidden border border-l-0 border-[color:var(--rw-fg,#fff)]">
           <Slider.Root
-            className="relative flex flex-1 items-center cursor-pointer h-8 touch-none"
+            className="absolute inset-0 z-[1] flex cursor-pointer touch-none items-center"
             min={0}
             max={100}
             step={0.1}
@@ -252,27 +306,14 @@ export default function SoundCloudPlayer({
             disabled={!duration || !!error}
             aria-label="Seek"
           >
-            <Slider.Track className="relative w-full h-px bg-white/25">
-              <Slider.Range className="absolute h-full bg-white" />
+            <Slider.Track className="relative h-full w-full">
+              <Slider.Range className="absolute h-full" />
             </Slider.Track>
-            <Slider.Thumb className="block h-4 w-4 rounded-full bg-white focus:outline-none" />
+            <Slider.Thumb className="block h-full w-4 focus:outline-none" />
           </Slider.Root>
 
-          {/* Time */}
-          <span className="text-white text-small tabular-nums flex-shrink-0">
-            {error ? "Failed to load" : formatTime(currentTime)}
-          </span>
-
-          {/* SoundCloud link */}
-          <a
-            href={url}
-            target="_blank"
-            rel="noopener noreferrer"
-            aria-label="Open on SoundCloud"
-            className="flex-shrink-0 text-white/60 hover:text-white transition-colors"
-          >
-            <Soundcloud />
-          </a>
+          {row(false)}
+          {row(true)}
         </div>
       </div>
     </div>
